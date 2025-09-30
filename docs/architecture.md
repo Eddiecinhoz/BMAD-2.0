@@ -78,17 +78,17 @@ The system follows a "Zero Dependency Architecture" pattern with these core prin
 │ - Accessibility   │ - Responsive      │ - Event Handling      │
 │   Elements        │   Design          │ - State Management    │
 │ - ARIA            │ - Animations      │ - Validation          │
-│   Attributes      │                   │                       │
+│   Attributes      │                   │ - localStorage API    │
 │                   │                   │                       │
 ├───────────────────┴───────────────────┴───────────────────────┤
 │                                                               │
-│                   In-Memory Data Store                         │
+│           Hybrid Data Store (Memory + localStorage)            │
 │                                                               │
-│                   ┌─────────────────┐                         │
-│                   │     tasks[]     │                         │
-│                   │  id, text,      │                         │
-│                   │    status       │                         │
-│                   └─────────────────┘                         │
+│     ┌─────────────────┐     ┌─────────────────────────────┐   │
+│     │     tasks[]     │◄───►│     Browser localStorage    │   │
+│     │  (Working       │     │     (Persistent Storage)    │   │
+│     │   Memory)       │     │                             │   │
+│     └─────────────────┘     └─────────────────────────────┘   │
 │                                                               │
 └───────────────────────────────────────────────────────────────┘
 ```
@@ -304,9 +304,10 @@ The core data model is deliberately minimal:
 
 ### State Management Approach
 
-1. **In-Memory Storage**
-   - JavaScript array as primary storage
-   - No persistence between sessions
+1. **Hybrid Storage**
+   - JavaScript array as primary working storage
+   - Automatic localStorage persistence (with graceful degradation)
+   - Session restoration on application load
    - Data manipulated through pure functions
 
 2. **Data Integrity**

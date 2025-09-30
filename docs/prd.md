@@ -249,8 +249,9 @@ The trend toward simpler, focused tools is growing as users increasingly suffer 
 
 5. **Security/Privacy**
    - Application must not transmit any data externally
-   - No cookies or local storage used in MVP
-   - No user data persisted between sessions
+   - Optional local storage for task persistence (graceful degradation)
+   - No cookies or external data storage
+   - No user data persisted between sessions (unless localStorage is available and enabled)
    - Content Security Policy friendly implementation
 
 ### User Interface
@@ -648,11 +649,11 @@ Simple wireframes will be created to outline:
 
 ### Phase 2 Features (Next 3 Months)
 
-1. **Optional Local Storage**
-   - Add toggle switch for enabling/disabling persistence
-   - Default remains session-only for simplicity
-   - Clear option to delete saved data
-   - Maintain zero-configuration default mode
+1. **Enhanced Local Storage Features**
+   - Advanced storage management options
+   - Data export/import functionality
+   - Storage quota monitoring
+   - Multi-browser synchronization options
 
 2. **Inline Task Editing**
    - Click-to-edit functionality for task text

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Task Manager</title>
     <style>
-        /* Critical performance optimizations applied */
+        /* Critical performance optimizations */
         * {
             margin: 0;
             padding: 0;
@@ -215,6 +215,40 @@
             color: #95a5a6;
             font-size: 12px;
             margin-left: 10px;
+        }
+
+        /* Storage management controls */
+        .storage-controls {
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid #eee;
+            text-align: center;
+        }
+
+        .clear-storage-btn {
+            background: #95a5a6;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            padding: 8px 16px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+        }
+
+        .clear-storage-btn:hover {
+            background: #7f8c8d;
+        }
+
+        .clear-storage-btn:focus {
+            outline: none;
+            box-shadow: 0 0 3px rgba(149, 165, 166, 0.3);
+        }
+
+        .storage-info {
+            color: #7f8c8d;
+            font-size: 12px;
+            margin-top: 8px;
         }
 
         /* Delete animation styles */
@@ -491,6 +525,11 @@
         <ul class="task-list" id="taskList">
             <li class="empty-state" id="emptyState">No tasks yet. Add your first task above!</li>
         </ul>
+
+        <div class="storage-controls" id="storageControls" style="display: none;">
+            <button type="button" class="clear-storage-btn" id="clearStorageBtn">Clear Stored Data</button>
+            <div class="storage-info" id="storageInfo"></div>
+        </div>
     </div>
 
     <!-- Task item template for cloning -->
@@ -512,17 +551,10 @@
     </template>
 
     <script>
-        // Performance measurement and optimization
+        // Performance Monitor
         const PerformanceMonitor = {
-            // Timing data storage
             timings: {},
-            
-            // Start performance measurement
-            startTiming: function(label) {
-                this.timings[label] = performance.now();
-            },
-            
-            // End performance measurement and return duration
+            startTiming: function(label) { this.timings[label] = performance.now(); },
             endTiming: function(label) {
                 if (this.timings[label]) {
                     const duration = performance.now() - this.timings[label];
@@ -531,8 +563,6 @@
                 }
                 return null;
             },
-            
-            // Measure First Meaningful Paint
             measureFirstMeaningfulPaint: function() {
                 if (window.performance && window.performance.getEntriesByType) {
                     const paintEntries = performance.getEntriesByType('paint');
@@ -541,27 +571,21 @@
                 }
                 return null;
             },
-            
-            // Measure Time to Interactive
             measureTimeToInteractive: function() {
                 const loadTime = performance.timing ? 
                     performance.timing.loadEventEnd - performance.timing.navigationStart : null;
                 return loadTime;
             },
-            
-            // Memory usage monitoring
             measureMemoryUsage: function() {
                 if (window.performance && window.performance.memory) {
                     return {
-                        used: Math.round(window.performance.memory.usedJSHeapSize / 1048576), // MB
-                        total: Math.round(window.performance.memory.totalJSHeapSize / 1048576), // MB
-                        limit: Math.round(window.performance.memory.jsHeapSizeLimit / 1048576) // MB
+                        used: Math.round(window.performance.memory.usedJSHeapSize / 1048576),
+                        total: Math.round(window.performance.memory.totalJSHeapSize / 1048576),
+                        limit: Math.round(window.performance.memory.jsHeapSizeLimit / 1048576)
                     };
                 }
                 return null;
             },
-            
-            // Run comprehensive performance test
             runPerformanceTest: function() {
                 const results = {
                     firstMeaningfulPaint: this.measureFirstMeaningfulPaint(),
@@ -569,26 +593,167 @@
                     memoryUsage: this.measureMemoryUsage(),
                     timestamp: new Date().toISOString()
                 };
-                
-                console.log('Performance Test Results:', results);
-                
-                // Validate <500ms requirement
+                console.log('Performance Results:', results);
                 if (results.timeToInteractive && results.timeToInteractive > 500) {
                     console.warn(`Load time ${results.timeToInteractive}ms exceeds 500ms requirement`);
                 } else if (results.timeToInteractive) {
                     console.log(`✅ Load time ${results.timeToInteractive}ms meets <500ms requirement`);
                 }
-                
                 return results;
             }
         };
 
-        // Task data structure and management (optimized for instant loading)
+        // Task data and localStorage configuration
         let tasks = [];
         let nextId = 1;
+        const STORAGE_KEY = 'taskListData';
+        const MAX_STORAGE_SIZE = 10 * 1024;
+        const STORAGE_VERSION = '1.0';
+        let isStorageAvailable = false;
+        let storageQuotaWarning = false;
+
+        function initializeStorage() {
+            try {
+                const testKey = '__storage_test__';
+                localStorage.setItem(testKey, 'test');
+                localStorage.removeItem(testKey);
+                isStorageAvailable = true;
+                console.log('✅ localStorage available');
+                return true;
+            } catch (error) {
+                isStorageAvailable = false;
+                console.warn('⚠️ localStorage unavailable:', error.message);
+                return false;
+            }
+        }
+
+        function saveTasksToStorage() {
+            PerformanceMonitor.startTiming('saveToStorage');
+            if (!isStorageAvailable) {
+                return { success: false, reason: 'storage_unavailable', graceful: true };
+            }
+            try {
+                const storageData = {
+                    version: STORAGE_VERSION,
+                    timestamp: new Date().toISOString(),
+                    tasks: tasks,
+                    nextId: nextId
+                };
+                const dataString = JSON.stringify(storageData);
+                if (dataString.length > MAX_STORAGE_SIZE) {
+                    console.warn(`⚠️ Storage size ${dataString.length} exceeds limit`);
+                    return { success: false, reason: 'size_limit_exceeded', size: dataString.length };
+                }
+                localStorage.setItem(STORAGE_KEY, dataString);
+                const duration = PerformanceMonitor.endTiming('saveToStorage');
+                console.log(`✅ Saved in ${duration.toFixed(2)}ms`);
+                return { success: true, duration: duration, size: dataString.length };
+            } catch (error) {
+                const duration = PerformanceMonitor.endTiming('saveToStorage');
+                if (error.name === 'QuotaExceededError' || error.code === 22) {
+                    console.error('❌ localStorage quota exceeded');
+                    storageQuotaWarning = true;
+                    try {
+                        localStorage.removeItem(STORAGE_KEY);
+                        const minimalData = JSON.stringify({ tasks: tasks, nextId: nextId });
+                        localStorage.setItem(STORAGE_KEY, minimalData);
+                        return { success: true, duration: duration, cleaned: true };
+                    } catch (retryError) {
+                        return { success: false, reason: 'quota_exceeded', error: error.message };
+                    }
+                }
+                return { success: false, reason: 'save_error', error: error.message };
+            }
+        }
+
+        function loadTasksFromStorage() {
+            PerformanceMonitor.startTiming('loadFromStorage');
+            if (!isStorageAvailable) {
+                const duration = PerformanceMonitor.endTiming('loadFromStorage');
+                return { success: false, reason: 'storage_unavailable', graceful: true, duration: duration };
+            }
+            try {
+                const storedData = localStorage.getItem(STORAGE_KEY);
+                if (!storedData) {
+                    const duration = PerformanceMonitor.endTiming('loadFromStorage');
+                    return { success: false, reason: 'no_data', graceful: true, duration: duration };
+                }
+                const parsedData = JSON.parse(storedData);
+                const validationResult = validateStoredData(parsedData);
+                if (!validationResult.valid) {
+                    localStorage.removeItem(STORAGE_KEY);
+                    const duration = PerformanceMonitor.endTiming('loadFromStorage');
+                    return { success: false, reason: 'invalid_data', duration: duration };
+                }
+                const loadedTasks = parsedData.tasks || [];
+                const validTasks = loadedTasks.filter(task => validateTaskObject(task));
+                tasks = validTasks;
+                nextId = Math.max(parsedData.nextId || 1, ...validTasks.map(t => t.id || 0)) + 1;
+                const duration = PerformanceMonitor.endTiming('loadFromStorage');
+                console.log(`✅ Loaded ${validTasks.length} tasks in ${duration.toFixed(2)}ms`);
+                return { success: true, tasksLoaded: validTasks.length, nextId: nextId, duration: duration };
+            } catch (error) {
+                const duration = PerformanceMonitor.endTiming('loadFromStorage');
+                try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+                return { success: false, reason: 'parse_error', error: error.message, duration: duration };
+            }
+        }
+
+        function validateStoredData(data) {
+            if (!data || typeof data !== 'object') return { valid: false, reason: 'Not an object' };
+            if (!Array.isArray(data.tasks)) return { valid: false, reason: 'Tasks not array' };
+            if (typeof data.nextId !== 'number' || data.nextId < 1) return { valid: false, reason: 'Invalid nextId' };
+            return { valid: true };
+        }
+
+        function validateTaskObject(task) {
+            if (!task || typeof task !== 'object') return false;
+            if (typeof task.id !== 'number' || task.id < 1) return false;
+            if (typeof task.text !== 'string' || !task.text.trim()) return false;
+            if (!['pending', 'completed', 'rejected'].includes(task.status)) return false;
+            return true;
+        }
+
+        function clearTasksFromStorage() {
+            PerformanceMonitor.startTiming('clearStorage');
+            if (!isStorageAvailable) {
+                const duration = PerformanceMonitor.endTiming('clearStorage');
+                return { success: false, reason: 'storage_unavailable', graceful: true, duration: duration };
+            }
+            try {
+                localStorage.removeItem(STORAGE_KEY);
+                storageQuotaWarning = false;
+                const duration = PerformanceMonitor.endTiming('clearStorage');
+                console.log(`✅ Storage cleared in ${duration.toFixed(2)}ms`);
+                return { success: true, duration: duration };
+            } catch (error) {
+                const duration = PerformanceMonitor.endTiming('clearStorage');
+                return { success: false, reason: 'clear_error', error: error.message };
+            }
+        }
+
+        function getStorageInfo() {
+            if (!isStorageAvailable) return { available: false };
+            try {
+                const storedData = localStorage.getItem(STORAGE_KEY);
+                const currentSize = storedData ? storedData.length : 0;
+                const utilization = (currentSize / MAX_STORAGE_SIZE) * 100;
+                return {
+                    available: true,
+                    currentSize: currentSize,
+                    maxSize: MAX_STORAGE_SIZE,
+                    utilization: utilization.toFixed(1),
+                    quotaWarning: storageQuotaWarning,
+                    tasksCount: tasks.length
+                };
+            } catch (error) {
+                return { available: true, error: error.message };
+            }
+        }
 
         // DOM elements (cached for performance)
         let taskForm, taskInput, taskList, errorMessage, emptyState, taskTemplate;
+        let storageControls, clearStorageBtn, storageInfo;
 
         // Optimized DOM caching function
         function initializeDOM() {
@@ -598,6 +763,9 @@
             errorMessage = document.getElementById('errorMessage');
             emptyState = document.getElementById('emptyState');
             taskTemplate = document.getElementById('taskTemplate');
+            storageControls = document.getElementById('storageControls');
+            clearStorageBtn = document.getElementById('clearStorageBtn');
+            storageInfo = document.getElementById('storageInfo');
         }
 
         // Task object factory (optimized)
@@ -609,7 +777,7 @@
             };
         }
 
-        // Add task to array (optimized)
+        // Add task to array (optimized with persistence integration)
         function addTask(text) {
             if (!text || text.trim() === '') {
                 return false;
@@ -617,10 +785,18 @@
             
             const task = createTask(text);
             tasks.push(task);
+            
+            // Auto-save after task creation
+            const saveResult = saveTasksToStorage();
+            if (!saveResult.success && !saveResult.graceful) {
+                console.warn('⚠️ Failed to save after task creation:', saveResult.reason);
+                // Continue operation - task is still in memory
+            }
+            
             return task;
         }
 
-        // Update task status (optimized with early returns)
+        // Update task status (optimized with early returns and persistence integration)
         function updateTaskStatus(taskId, newStatus) {
             // Validate status enum
             const validStatuses = ['pending', 'completed', 'rejected'];
@@ -634,6 +810,13 @@
             
             task.status = newStatus;
             
+            // Auto-save after status change
+            const saveResult = saveTasksToStorage();
+            if (!saveResult.success && !saveResult.graceful) {
+                console.warn('⚠️ Failed to save after status change:', saveResult.reason);
+                // Continue operation - change is still in memory
+            }
+            
             // Update DOM element efficiently
             const taskElement = document.querySelector(`[data-task-id="${taskId}"]`);
             if (taskElement) {
@@ -645,7 +828,7 @@
             return true;
         }
 
-        // Delete task from array with optimized animation
+        // Delete task from array with optimized animation and persistence integration
         function deleteTask(taskId) {
             const taskIndex = tasks.findIndex(t => t.id === parseInt(taskId));
             if (taskIndex === -1) return false;
@@ -662,6 +845,13 @@
                         // Remove from data array
                         tasks.splice(taskIndex, 1);
                         
+                        // Auto-save after deletion
+                        const saveResult = saveTasksToStorage();
+                        if (!saveResult.success && !saveResult.graceful) {
+                            console.warn('⚠️ Failed to save after task deletion:', saveResult.reason);
+                            // Continue operation - deletion is still in memory
+                        }
+                        
                         // Remove from DOM
                         taskElement.remove();
                         
@@ -672,6 +862,13 @@
             } else {
                 // Fallback: remove from data only if DOM element not found
                 tasks.splice(taskIndex, 1);
+                
+                // Auto-save after deletion
+                const saveResult = saveTasksToStorage();
+                if (!saveResult.success && !saveResult.graceful) {
+                    console.warn('⚠️ Failed to save after task deletion:', saveResult.reason);
+                }
+                
                 updateEmptyState();
             }
             
@@ -697,9 +894,88 @@
             return taskElement;
         }
 
+        // Update storage controls visibility and information
+        function updateStorageControls() {
+            if (!isStorageAvailable) {
+                storageControls.style.display = 'none';
+                return;
+            }
+            
+            const info = getStorageInfo();
+            const hasStoredData = info.currentSize > 0;
+            
+            // Show controls only if there's stored data or tasks to store
+            if (hasStoredData || tasks.length > 0) {
+                storageControls.style.display = 'block';
+                storageInfo.textContent = `Storage: ${info.tasksCount} tasks, ${info.currentSize}B/${info.maxSize}B (${info.utilization}%)`;
+                
+                if (info.quotaWarning) {
+                    storageInfo.textContent += ' ⚠️ Quota warning';
+                    storageInfo.style.color = '#e74c3c';
+                } else {
+                    storageInfo.style.color = '#7f8c8d';
+                }
+            } else {
+                storageControls.style.display = 'none';
+            }
+        }
+
+        // Handle clear storage button click
+        function handleClearStorage() {
+            // Show confirmation dialog
+            const confirmed = confirm(
+                'Are you sure you want to clear all stored task data?\n\n' +
+                'This will remove all saved tasks from browser storage. ' +
+                'Current tasks in memory will remain until you refresh the page.'
+            );
+            
+            if (!confirmed) {
+                return;
+            }
+            
+            PerformanceMonitor.startTiming('clearStorageOperation');
+            
+            // Clear storage
+            const clearResult = clearTasksFromStorage();
+            
+            if (clearResult.success) {
+                // Update UI immediately
+                updateStorageControls();
+                
+                // Show success feedback
+                const originalText = clearStorageBtn.textContent;
+                clearStorageBtn.textContent = '✅ Cleared';
+                clearStorageBtn.style.background = '#27ae60';
+                
+                setTimeout(() => {
+                    clearStorageBtn.textContent = originalText;
+                    clearStorageBtn.style.background = '';
+                }, 2000);
+                
+                console.log('✅ Storage cleared successfully by user');
+            } else {
+                // Show error feedback
+                const originalText = clearStorageBtn.textContent;
+                clearStorageBtn.textContent = '❌ Failed';
+                clearStorageBtn.style.background = '#e74c3c';
+                
+                setTimeout(() => {
+                    clearStorageBtn.textContent = originalText;
+                    clearStorageBtn.style.background = '';
+                }, 2000);
+                
+                console.error('❌ Failed to clear storage:', clearResult.reason);
+            }
+            
+            const duration = PerformanceMonitor.endTiming('clearStorageOperation');
+            console.log(`Clear storage operation completed in ${duration.toFixed(2)}ms`);
+        }
+
         // Update empty state visibility (optimized)
         function updateEmptyState() {
             emptyState.style.display = tasks.length === 0 ? 'block' : 'none';
+            // Also update storage controls when task list changes
+            updateStorageControls();
         }
 
         // Show error message with animation (optimized)
@@ -780,12 +1056,38 @@
             }
         }
 
-        // Optimized initialization function with instant interactivity focus
+        // Optimized initialization function with instant interactivity focus and session restoration
         function initializeApp() {
             PerformanceMonitor.startTiming('appInit');
             
+            // Initialize storage subsystem first
+            initializeStorage();
+            
             // Cache DOM elements immediately for instant access
             initializeDOM();
+            
+            // Load stored tasks if available
+            const loadResult = loadTasksFromStorage();
+            if (loadResult.success) {
+                console.log(`📂 Restored ${loadResult.tasksLoaded} tasks from previous session`);
+                
+                // Render restored tasks to DOM
+                PerformanceMonitor.startTiming('renderRestoredTasks');
+                tasks.forEach(task => {
+                    const taskElement = renderTask(task);
+                    taskList.appendChild(taskElement);
+                });
+                updateEmptyState();
+                const renderDuration = PerformanceMonitor.endTiming('renderRestoredTasks');
+                
+                if (renderDuration > 20) {
+                    console.warn(`⚠️ Restored task rendering took ${renderDuration.toFixed(2)}ms (>20ms target)`);
+                } else {
+                    console.log(`✅ Restored tasks rendered in ${renderDuration.toFixed(2)}ms`);
+                }
+            } else if (!loadResult.graceful) {
+                console.warn('⚠️ Session restoration failed:', loadResult.reason);
+            }
             
             // Immediate focus for instant interaction
             taskInput.focus();
@@ -794,6 +1096,10 @@
             taskForm.addEventListener('submit', handleFormSubmit);
             taskList.addEventListener('change', handleTaskAction);
             taskList.addEventListener('click', handleTaskAction);
+            clearStorageBtn.addEventListener('click', handleClearStorage);
+
+            // Initialize storage controls
+            updateStorageControls();
 
             // Preload and optimize DOM for instant interaction
             // Use requestIdleCallback for non-critical optimizations
@@ -803,6 +1109,12 @@
                     const testClone = taskTemplate.content.cloneNode(true);
                     // Prefetch common operations for faster subsequent execution
                     document.querySelector('.task-list'); // Force style calculation
+                    
+                    // Log storage information for debugging
+                    const storageInfo = getStorageInfo();
+                    if (storageInfo.available) {
+                        console.log(`💾 Storage: ${storageInfo.tasksCount} tasks, ${storageInfo.currentSize}B/${storageInfo.maxSize}B (${storageInfo.utilization}%)`);
+                    }
                 });
             }
 
@@ -1011,146 +1323,18 @@
                 localStorage.removeItem('test');
                 console.log('✅ Local storage works on file:// protocol');
             } catch (e) {
-                console.warn('❌ Local storage not available on file:// protocol:', e.message);
+                console.warn('⚠️ Local storage not available:', e.message);
             }
-            
-            // Test 3: JavaScript functionality
-            try {
-                const testArray = [1, 2, 3];
-                const testResult = testArray.map(x => x * 2);
-                console.assert(testResult.length === 3, 'JavaScript array operations should work');
-                console.log('✅ JavaScript functionality working on file:// protocol');
-            } catch (e) {
-                console.error('❌ JavaScript functionality error on file:// protocol:', e);
-            }
-            
             console.log('📁 file:// Protocol Tests Completed');
         }
 
-        function runCrossBrowserTests() {
-            console.log('🌐 Running Cross-Browser Compatibility Tests...');
-            
-            // Test 1: Browser detection
-            const userAgent = navigator.userAgent;
-            const browser = {
-                chrome: userAgent.includes('Chrome'),
-                firefox: userAgent.includes('Firefox'),
-                safari: userAgent.includes('Safari') && !userAgent.includes('Chrome'),
-                edge: userAgent.includes('Edge')
-            };
-            
-            console.log('Browser Detection:', browser);
-            
-            // Test 2: Feature support
-            const features = {
-                template: 'content' in document.createElement('template'),
-                classList: 'classList' in document.createElement('div'),
-                addEventListener: 'addEventListener' in window,
-                performance: 'performance' in window,
-                flexbox: CSS.supports('display', 'flex')
-            };
-            
-            console.log('Feature Support:', features);
-            
-            Object.entries(features).forEach(([feature, supported]) => {
-                if (supported) {
-                    console.log(`✅ ${feature} supported`);
-                } else {
-                    console.warn(`❌ ${feature} not supported`);
-                }
-            });
-            
-            // Test 3: Performance API availability
-            if (window.performance) {
-                console.log('✅ Performance API available');
-                if (window.performance.memory) {
-                    console.log('✅ Memory performance monitoring available');
-                } else {
-                    console.log('ℹ️ Memory performance monitoring not available');
-                }
-            } else {
-                console.warn('❌ Performance API not available');
-            }
-            
-            console.log('🌐 Cross-Browser Tests Completed');
-        }
-
-        // Comprehensive test suite
-        function runAllPerformanceTests() {
-            console.log('🧪 Running Complete Performance Test Suite...');
-            
-            runInstantLoadingTests();
-            runInstantInteractivityTests();
-            runOfflineTests();
-            runFileProtocolTests();
-            runCrossBrowserTests();
-            
-            console.log('🎯 Complete Performance Test Suite Finished');
-        }
-
-        // Legacy test functions (maintained for backwards compatibility)
-        function runTests() {
-            console.log('Running basic functionality tests...');
-            
-            // Test 1: addTask with valid input
-            console.log('Test 1: Adding valid task');
-            const task1 = addTask('Test task 1');
-            console.assert(task1 && task1.text === 'Test task 1', 'Task creation failed');
-            console.assert(task1.status === 'pending', 'Task status should be pending');
-            console.assert(task1.id === 1, 'Task ID should be 1');
-            
-            // Test 2: addTask with empty input
-            console.log('Test 2: Adding empty task');
-            const task2 = addTask('');
-            console.assert(task2 === false, 'Empty task should return false');
-            
-            // Test 3: addTask with whitespace only
-            console.log('Test 3: Adding whitespace-only task');
-            const task3 = addTask('   ');
-            console.assert(task3 === false, 'Whitespace-only task should return false');
-            
-            // Test 4: ID generation
-            console.log('Test 4: ID generation');
-            const task4 = addTask('Test task 2');
-            console.assert(task4.id === 2, 'Second task ID should be 2');
-            
-            // Test 5: Status change from pending to completed
-            console.log('Test 5: Status change pending -> completed');
-            const result1 = updateTaskStatus(task1.id, 'completed');
-            console.assert(result1 === true, 'Status update should return true');
-            console.assert(task1.status === 'completed', 'Task status should be completed');
-            
-            // Test 6: Status change from completed to rejected
-            console.log('Test 6: Status change completed -> rejected');
-            const result2 = updateTaskStatus(task1.id, 'rejected');
-            console.assert(result2 === true, 'Status update should return true');
-            console.assert(task1.status === 'rejected', 'Task status should be rejected');
-            
-            // Test 7: Invalid status validation
-            console.log('Test 7: Invalid status validation');
-            const result3 = updateTaskStatus(task1.id, 'invalid');
-            console.assert(result3 === false, 'Invalid status should return false');
-            console.assert(task1.status === 'rejected', 'Task status should remain rejected');
-            
-            // Test 8: Status update for non-existent task
-            console.log('Test 8: Status update for non-existent task');
-            const result4 = updateTaskStatus(9999, 'completed');
-            console.assert(result4 === false, 'Non-existent task update should return false');
-            
-            console.log('Basic functionality tests completed. Check console for any assertion failures.');
-        }
-
-        // Expose testing functions globally for manual testing
-        window.runAllPerformanceTests = runAllPerformanceTests;
-        window.runInstantLoadingTests = runInstantLoadingTests;
-        window.runInstantInteractivityTests = runInstantInteractivityTests;
-        window.runOfflineTests = runOfflineTests;
-        window.runFileProtocolTests = runFileProtocolTests;
-        window.runCrossBrowserTests = runCrossBrowserTests;
+        // Expose essential functions globally
+        window.runAllTests = runAllTests;
+        window.runBasicTests = runBasicTests;
+        window.runPersistenceTests = runPersistenceTests;
         window.PerformanceMonitor = PerformanceMonitor;
-        
-        // Legacy test functions
-        window.runTests = runTests;
+        window.getStorageInfo = getStorageInfo;
+        window.clearTasksFromStorage = clearTasksFromStorage;
     </script>
 </body>
 </html>

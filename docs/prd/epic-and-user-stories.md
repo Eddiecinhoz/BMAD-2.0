@@ -71,3 +71,17 @@
 - Functions when opened directly from filesystem (file://)
 
 **Estimated Effort:** 1 story point
+
+### Story 6: Persistent Task Storage
+**As a** productive user,  
+**I want my** tasks to be saved automatically,  
+**So that** my work persists between browser sessions.
+
+**Acceptance Criteria:**
+- Tasks are automatically saved to browser's local storage
+- Tasks are restored when reopening the application
+- Works offline and with file:// protocol
+- Graceful degradation when localStorage is unavailable
+- Optional clear storage functionality
+
+**Estimated Effort:** 1 story point
