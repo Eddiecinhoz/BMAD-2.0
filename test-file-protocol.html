@@ -1,0 +1,1087 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Task Manager</title>
+    <style>
+        /* Critical performance optimizations applied */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        h1 {
+            color: #2c3e50;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        .task-form {
+            margin-bottom: 30px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #555;
+        }
+
+        .task-input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            font-size: 16px;
+            transition: border-color 0.3s ease;
+        }
+
+        .task-input:focus {
+            outline: none;
+            border-color: #3498db;
+            box-shadow: 0 0 5px rgba(52, 152, 219, 0.3);
+        }
+
+        .submit-btn {
+            background: #3498db;
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+        }
+
+        .submit-btn:hover {
+            background: #2980b9;
+        }
+
+        .submit-btn:active {
+            transform: translateY(1px);
+        }
+
+        .error-message {
+            color: #e74c3c;
+            font-size: 14px;
+            margin-top: 8px;
+            padding: 10px;
+            background: #ffeaea;
+            border-left: 4px solid #e74c3c;
+            border-radius: 4px;
+            animation: shake 0.5s ease-in-out;
+        }
+
+        .error-message.hidden {
+            display: none;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+
+        .task-list {
+            list-style: none;
+        }
+
+        .task-item {
+            background: #f8f9fa;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 6px;
+            border-left: 4px solid #3498db;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            transition: all 0.3s ease;
+        }
+
+        .task-item:hover {
+            background: #e9ecef;
+            transform: translateX(5px);
+        }
+
+        .task-content {
+            display: flex;
+            align-items: center;
+            flex: 1;
+        }
+
+        .task-controls {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .task-status-dropdown {
+            padding: 6px 12px;
+            border: 2px solid #ddd;
+            border-radius: 4px;
+            background: white;
+            font-size: 14px;
+            cursor: pointer;
+            transition: border-color 0.3s ease;
+        }
+
+        .task-status-dropdown:focus {
+            outline: none;
+            border-color: #3498db;
+            box-shadow: 0 0 3px rgba(52, 152, 219, 0.3);
+        }
+
+        .delete-task {
+            background: #e74c3c;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            width: 30px;
+            height: 30px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            transition: background-color 0.3s ease;
+        }
+
+        .delete-task:hover {
+            background: #c0392b;
+        }
+
+        .delete-task:focus {
+            outline: none;
+            box-shadow: 0 0 3px rgba(231, 76, 60, 0.3);
+        }
+
+        /* Status-specific styling */
+        .task-item.status-pending {
+            border-left-color: #f39c12;
+        }
+
+        .task-item.status-completed {
+            border-left-color: #27ae60;
+        }
+
+        .task-item.status-completed .task-text {
+            text-decoration: line-through;
+            color: #7f8c8d;
+        }
+
+        .task-item.status-rejected {
+            border-left-color: #e74c3c;
+        }
+
+        .task-item.status-rejected .task-text {
+            color: #95a5a6;
+            opacity: 0.7;
+        }
+
+        .task-text {
+            flex: 1;
+            font-size: 16px;
+        }
+
+        .empty-state {
+            text-align: center;
+            color: #7f8c8d;
+            font-style: italic;
+            padding: 40px 20px;
+        }
+
+        .task-id {
+            color: #95a5a6;
+            font-size: 12px;
+            margin-left: 10px;
+        }
+
+        /* Delete animation styles */
+        .task-item.deleting {
+            opacity: 0;
+            transform: translateX(-20px);
+            transition: all 0.3s ease;
+        }
+
+        /* Mobile-First Responsive Design */
+        /* Base styles (320px+) - Mobile First */
+        
+        /* Responsive container adjustments */
+        @media (max-width: 479px) {
+            body {
+                padding: 16px;
+                font-size: 14px;
+            }
+            
+            .container {
+                padding: 20px;
+                border-radius: 8px;
+            }
+            
+            h1 {
+                font-size: 24px;
+                margin-bottom: 20px;
+            }
+            
+            .task-form {
+                margin-bottom: 20px;
+            }
+            
+            .form-group {
+                margin-bottom: 16px;
+            }
+            
+            .task-input {
+                padding: 16px;
+                font-size: 16px; /* Prevent zoom on iOS */
+                border-radius: 8px;
+            }
+            
+            .submit-btn {
+                width: 100%;
+                padding: 16px;
+                font-size: 16px;
+                border-radius: 8px;
+                min-height: 44px; /* iOS touch target */
+            }
+            
+            /* Mobile task item layout - stack vertically */
+            .task-item {
+                flex-direction: column;
+                align-items: stretch;
+                padding: 16px;
+                margin-bottom: 12px;
+            }
+            
+            .task-content {
+                margin-bottom: 12px;
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            
+            .task-text {
+                font-size: 16px;
+                margin-bottom: 8px;
+                word-wrap: break-word;
+                overflow-wrap: break-word;
+            }
+            
+            .task-id {
+                font-size: 12px;
+                margin-left: 0;
+            }
+            
+            .task-controls {
+                width: 100%;
+                justify-content: space-between;
+                gap: 12px;
+            }
+            
+            .task-status-dropdown {
+                flex: 1;
+                padding: 12px;
+                font-size: 16px;
+                min-height: 44px;
+                border-radius: 6px;
+            }
+            
+            .delete-task {
+                width: 44px;
+                height: 44px;
+                font-size: 18px;
+                border-radius: 6px;
+                flex-shrink: 0;
+            }
+            
+            .error-message {
+                font-size: 14px;
+                padding: 12px;
+                margin-top: 8px;
+            }
+            
+            .empty-state {
+                padding: 30px 16px;
+                font-size: 16px;
+            }
+        }
+        
+        /* Small mobile landscape and larger phones (480px+) */
+        @media (min-width: 480px) and (max-width: 767px) {
+            body {
+                padding: 20px;
+            }
+            
+            .container {
+                padding: 24px;
+            }
+            
+            h1 {
+                font-size: 28px;
+            }
+            
+            .submit-btn {
+                width: auto;
+                min-width: 120px;
+            }
+            
+            .task-item {
+                flex-direction: row;
+                align-items: center;
+            }
+            
+            .task-content {
+                margin-bottom: 0;
+                flex-direction: row;
+                align-items: center;
+            }
+            
+            .task-controls {
+                width: auto;
+                gap: 10px;
+            }
+            
+            .task-status-dropdown {
+                flex: none;
+                min-width: 120px;
+            }
+        }
+        
+        /* Tablet and desktop (768px+) */
+        @media (min-width: 768px) {
+            body {
+                padding: 20px;
+            }
+            
+            .container {
+                padding: 30px;
+                max-width: 800px;
+            }
+            
+            h1 {
+                font-size: 32px;
+                margin-bottom: 30px;
+            }
+            
+            .task-form {
+                margin-bottom: 30px;
+            }
+            
+            .form-group {
+                margin-bottom: 20px;
+            }
+            
+            .task-input {
+                padding: 12px;
+                font-size: 16px;
+            }
+            
+            .submit-btn {
+                width: auto;
+                padding: 12px 24px;
+                font-size: 16px;
+            }
+            
+            .task-item {
+                padding: 15px;
+                margin-bottom: 10px;
+                flex-direction: row;
+                align-items: center;
+            }
+            
+            .task-content {
+                flex-direction: row;
+                align-items: center;
+            }
+            
+            .task-text {
+                font-size: 16px;
+                margin-bottom: 0;
+            }
+            
+            .task-id {
+                margin-left: 10px;
+            }
+            
+            .task-controls {
+                width: auto;
+                gap: 10px;
+            }
+            
+            .task-status-dropdown {
+                padding: 6px 12px;
+                font-size: 14px;
+                min-height: auto;
+            }
+            
+            .delete-task {
+                width: 30px;
+                height: 30px;
+                font-size: 16px;
+            }
+        }
+        
+        /* Large desktop (1024px+) */
+        @media (min-width: 1024px) {
+            .container {
+                max-width: 900px;
+            }
+        }
+        
+        /* Extra large screens (1440px+) */
+        @media (min-width: 1440px) {
+            .container {
+                max-width: 1000px;
+            }
+        }
+        
+        /* Ensure no horizontal overflow */
+        * {
+            max-width: 100%;
+            box-sizing: border-box;
+        }
+        
+        .task-text {
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+            hyphens: auto;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Task Manager</h1>
+        
+        <form class="task-form" id="taskForm">
+            <div class="form-group">
+                <label for="taskInput">Add New Task</label>
+                <input 
+                    type="text" 
+                    id="taskInput" 
+                    class="task-input" 
+                    placeholder="Enter your task here..."
+                    aria-label="New task"
+                    required
+                >
+                <div id="errorMessage" class="error-message hidden"></div>
+            </div>
+            <button type="submit" class="submit-btn">Add Task</button>
+        </form>
+
+        <ul class="task-list" id="taskList">
+            <li class="empty-state" id="emptyState">No tasks yet. Add your first task above!</li>
+        </ul>
+    </div>
+
+    <!-- Task item template for cloning -->
+    <template id="taskTemplate">
+        <li class="task-item">
+            <div class="task-content">
+                <span class="task-text"></span>
+                <span class="task-id"></span>
+            </div>
+            <div class="task-controls">
+                <select class="task-status-dropdown" aria-label="Change task status">
+                    <option value="pending">Pending</option>
+                    <option value="completed">Completed</option>
+                    <option value="rejected">Rejected</option>
+                </select>
+                <button type="button" class="delete-task" aria-label="Delete task">×</button>
+            </div>
+        </li>
+    </template>
+
+    <script>
+        // Performance measurement and optimization
+        const PerformanceMonitor = {
+            // Timing data storage
+            timings: {},
+            
+            // Start performance measurement
+            startTiming: function(label) {
+                this.timings[label] = performance.now();
+            },
+            
+            // End performance measurement and return duration
+            endTiming: function(label) {
+                if (this.timings[label]) {
+                    const duration = performance.now() - this.timings[label];
+                    delete this.timings[label];
+                    return duration;
+                }
+                return null;
+            },
+            
+            // Measure First Meaningful Paint
+            measureFirstMeaningfulPaint: function() {
+                if (window.performance && window.performance.getEntriesByType) {
+                    const paintEntries = performance.getEntriesByType('paint');
+                    const fmp = paintEntries.find(entry => entry.name === 'first-contentful-paint');
+                    return fmp ? fmp.startTime : null;
+                }
+                return null;
+            },
+            
+            // Measure Time to Interactive
+            measureTimeToInteractive: function() {
+                const loadTime = performance.timing ? 
+                    performance.timing.loadEventEnd - performance.timing.navigationStart : null;
+                return loadTime;
+            },
+            
+            // Memory usage monitoring
+            measureMemoryUsage: function() {
+                if (window.performance && window.performance.memory) {
+                    return {
+                        used: Math.round(window.performance.memory.usedJSHeapSize / 1048576), // MB
+                        total: Math.round(window.performance.memory.totalJSHeapSize / 1048576), // MB
+                        limit: Math.round(window.performance.memory.jsHeapSizeLimit / 1048576) // MB
+                    };
+                }
+                return null;
+            },
+            
+            // Run comprehensive performance test
+            runPerformanceTest: function() {
+                const results = {
+                    firstMeaningfulPaint: this.measureFirstMeaningfulPaint(),
+                    timeToInteractive: this.measureTimeToInteractive(),
+                    memoryUsage: this.measureMemoryUsage(),
+                    timestamp: new Date().toISOString()
+                };
+                
+                console.log('Performance Test Results:', results);
+                
+                // Validate <500ms requirement
+                if (results.timeToInteractive && results.timeToInteractive > 500) {
+                    console.warn(`Load time ${results.timeToInteractive}ms exceeds 500ms requirement`);
+                } else if (results.timeToInteractive) {
+                    console.log(`✅ Load time ${results.timeToInteractive}ms meets <500ms requirement`);
+                }
+                
+                return results;
+            }
+        };
+
+        // Task data structure and management (optimized for instant loading)
+        let tasks = [];
+        let nextId = 1;
+
+        // DOM elements (cached for performance)
+        let taskForm, taskInput, taskList, errorMessage, emptyState, taskTemplate;
+
+        // Optimized DOM caching function
+        function initializeDOM() {
+            taskForm = document.getElementById('taskForm');
+            taskInput = document.getElementById('taskInput');
+            taskList = document.getElementById('taskList');
+            errorMessage = document.getElementById('errorMessage');
+            emptyState = document.getElementById('emptyState');
+            taskTemplate = document.getElementById('taskTemplate');
+        }
+
+        // Task object factory (optimized)
+        function createTask(text) {
+            return {
+                id: nextId++,
+                text: text.trim(),
+                status: 'pending'
+            };
+        }
+
+        // Add task to array (optimized)
+        function addTask(text) {
+            if (!text || text.trim() === '') {
+                return false;
+            }
+            
+            const task = createTask(text);
+            tasks.push(task);
+            return task;
+        }
+
+        // Update task status (optimized with early returns)
+        function updateTaskStatus(taskId, newStatus) {
+            // Validate status enum
+            const validStatuses = ['pending', 'completed', 'rejected'];
+            if (!validStatuses.includes(newStatus)) {
+                console.error('Invalid status:', newStatus);
+                return false;
+            }
+
+            const task = tasks.find(t => t.id === parseInt(taskId));
+            if (!task) return false;
+            
+            task.status = newStatus;
+            
+            // Update DOM element efficiently
+            const taskElement = document.querySelector(`[data-task-id="${taskId}"]`);
+            if (taskElement) {
+                // Remove old status classes
+                taskElement.classList.remove('status-pending', 'status-completed', 'status-rejected');
+                // Add new status class
+                taskElement.classList.add(`status-${newStatus}`);
+            }
+            return true;
+        }
+
+        // Delete task from array with optimized animation
+        function deleteTask(taskId) {
+            const taskIndex = tasks.findIndex(t => t.id === parseInt(taskId));
+            if (taskIndex === -1) return false;
+            
+            const taskElement = document.querySelector(`[data-task-id="${taskId}"]`);
+            
+            if (taskElement) {
+                // Add deleting class for animation
+                taskElement.classList.add('deleting');
+                
+                // Use requestAnimationFrame for smooth animation
+                requestAnimationFrame(() => {
+                    setTimeout(() => {
+                        // Remove from data array
+                        tasks.splice(taskIndex, 1);
+                        
+                        // Remove from DOM
+                        taskElement.remove();
+                        
+                        // Update empty state
+                        updateEmptyState();
+                    }, 300); // Match CSS transition duration
+                });
+            } else {
+                // Fallback: remove from data only if DOM element not found
+                tasks.splice(taskIndex, 1);
+                updateEmptyState();
+            }
+            
+            return true;
+        }
+
+        // Render single task to DOM (optimized with DocumentFragment)
+        function renderTask(task) {
+            const taskElement = taskTemplate.content.cloneNode(true);
+            const taskItem = taskElement.querySelector('.task-item');
+            
+            taskItem.querySelector('.task-text').textContent = task.text;
+            taskItem.querySelector('.task-id').textContent = `#${task.id}`;
+            taskItem.dataset.taskId = task.id;
+            
+            // Set status dropdown value
+            const statusDropdown = taskItem.querySelector('.task-status-dropdown');
+            statusDropdown.value = task.status;
+            
+            // Add status-specific CSS class
+            taskItem.classList.add(`status-${task.status}`);
+            
+            return taskElement;
+        }
+
+        // Update empty state visibility (optimized)
+        function updateEmptyState() {
+            emptyState.style.display = tasks.length === 0 ? 'block' : 'none';
+        }
+
+        // Show error message with animation (optimized)
+        function showErrorMessage(message) {
+            errorMessage.textContent = message;
+            errorMessage.classList.remove('hidden');
+            
+            // Auto-hide after 3 seconds
+            setTimeout(() => {
+                errorMessage.classList.add('hidden');
+            }, 3000);
+        }
+
+        // Handle task actions via event delegation (optimized)
+        function handleTaskAction(event) {
+            const target = event.target;
+            const taskItem = target.closest('.task-item');
+            
+            if (!taskItem) return;
+            
+            const taskId = taskItem.dataset.taskId;
+            
+            // Handle status dropdown change
+            if (target.classList.contains('task-status-dropdown')) {
+                PerformanceMonitor.startTiming('statusUpdate');
+                const newStatus = target.value;
+                updateTaskStatus(taskId, newStatus);
+                const duration = PerformanceMonitor.endTiming('statusUpdate');
+                if (duration > 100) {
+                    console.warn(`Status update took ${duration.toFixed(2)}ms (>100ms threshold)`);
+                }
+            }
+            
+            // Handle delete button click
+            if (target.classList.contains('delete-task')) {
+                PerformanceMonitor.startTiming('deleteTask');
+                deleteTask(taskId);
+                const duration = PerformanceMonitor.endTiming('deleteTask');
+                if (duration > 100) {
+                    console.warn(`Delete operation took ${duration.toFixed(2)}ms (>100ms threshold)`);
+                }
+            }
+        }
+
+        // Handle form submission (optimized)
+        function handleFormSubmit(event) {
+            event.preventDefault();
+            
+            PerformanceMonitor.startTiming('addTask');
+            
+            const taskText = taskInput.value.trim();
+            
+            // Validate input
+            if (!taskText) {
+                showErrorMessage('Please enter a task description');
+                taskInput.focus();
+                return;
+            }
+            
+            // Add task
+            const task = addTask(taskText);
+            if (task) {
+                // Render task to DOM
+                const taskElement = renderTask(task);
+                taskList.appendChild(taskElement);
+                
+                // Update UI
+                updateEmptyState();
+                
+                // Clear form and return focus
+                taskInput.value = '';
+                taskInput.focus();
+            }
+            
+            const duration = PerformanceMonitor.endTiming('addTask');
+            if (duration > 100) {
+                console.warn(`Add task operation took ${duration.toFixed(2)}ms (>100ms threshold)`);
+            }
+        }
+
+        // Optimized initialization function
+        function initializeApp() {
+            PerformanceMonitor.startTiming('appInit');
+            
+            // Cache DOM elements
+            initializeDOM();
+            
+            // Event listeners (using passive listeners where appropriate)
+            taskForm.addEventListener('submit', handleFormSubmit);
+            taskList.addEventListener('change', handleTaskAction);
+            taskList.addEventListener('click', handleTaskAction);
+
+            // Mobile-specific touch optimizations
+            if ('ontouchstart' in window) {
+                // Add passive touch listeners for better performance
+                document.addEventListener('touchstart', function(event) {
+                    if (event.target.matches('.submit-btn, .delete-task, .task-status-dropdown')) {
+                        event.target.style.opacity = '0.7';
+                    }
+                }, { passive: true });
+                
+                document.addEventListener('touchend', function(event) {
+                    if (event.target.matches('.submit-btn, .delete-task, .task-status-dropdown')) {
+                        setTimeout(() => {
+                            event.target.style.opacity = '';
+                        }, 150);
+                    }
+                }, { passive: true });
+            }
+
+            // Focus input for immediate interaction
+            taskInput.focus();
+            
+            const initDuration = PerformanceMonitor.endTiming('appInit');
+            console.log(`App initialization completed in ${initDuration.toFixed(2)}ms`);
+            
+            // Run initial performance test
+            setTimeout(() => {
+                PerformanceMonitor.runPerformanceTest();
+            }, 100);
+        }
+
+        // Optimized DOMContentLoaded handler for instant loading
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initializeApp);
+        } else {
+            // DOM is already loaded, initialize immediately
+            initializeApp();
+        }
+
+        // Enhanced testing functions for performance validation
+        function runInstantLoadingTests() {
+            console.log('🚀 Running Instant Loading Performance Tests...');
+            
+            // Test 1: Application initialization time
+            PerformanceMonitor.startTiming('fullLoadTest');
+            const loadTime = PerformanceMonitor.measureTimeToInteractive();
+            console.log(`Load Time: ${loadTime}ms`);
+            console.assert(loadTime < 500, `❌ Load time ${loadTime}ms exceeds 500ms requirement`);
+            if (loadTime < 500) {
+                console.log(`✅ Load time requirement met: ${loadTime}ms < 500ms`);
+            }
+            
+            // Test 2: First meaningful paint
+            const fmp = PerformanceMonitor.measureFirstMeaningfulPaint();
+            if (fmp) {
+                console.log(`First Meaningful Paint: ${fmp.toFixed(2)}ms`);
+                console.assert(fmp < 500, `❌ First meaningful paint ${fmp.toFixed(2)}ms exceeds 500ms`);
+                if (fmp < 500) {
+                    console.log(`✅ First meaningful paint requirement met: ${fmp.toFixed(2)}ms < 500ms`);
+                }
+            }
+            
+            // Test 3: Memory usage
+            const memory = PerformanceMonitor.measureMemoryUsage();
+            if (memory) {
+                console.log(`Memory Usage: ${memory.used}MB used / ${memory.total}MB total`);
+                console.assert(memory.used < 10, `❌ Memory usage ${memory.used}MB exceeds 10MB with no tasks`);
+                if (memory.used < 10) {
+                    console.log(`✅ Memory usage requirement met: ${memory.used}MB < 10MB`);
+                }
+            }
+            
+            // Test 4: Interaction responsiveness
+            PerformanceMonitor.startTiming('interactionTest');
+            taskInput.focus();
+            const focusTime = PerformanceMonitor.endTiming('interactionTest');
+            console.log(`Focus Response Time: ${focusTime.toFixed(2)}ms`);
+            console.assert(focusTime < 100, `❌ Focus response time ${focusTime.toFixed(2)}ms exceeds 100ms`);
+            if (focusTime < 100) {
+                console.log(`✅ Interaction responsiveness met: ${focusTime.toFixed(2)}ms < 100ms`);
+            }
+            
+            console.log('🏁 Instant Loading Performance Tests Completed');
+        }
+
+        function runOfflineTests() {
+            console.log('📴 Running Offline Functionality Tests...');
+            
+            // Test 1: No external resources
+            const scripts = document.querySelectorAll('script[src]');
+            const links = document.querySelectorAll('link[href*="http"]');
+            const images = document.querySelectorAll('img[src*="http"]');
+            
+            console.assert(scripts.length === 0, `❌ Found ${scripts.length} external scripts`);
+            console.assert(links.length === 0, `❌ Found ${links.length} external stylesheets`);
+            console.assert(images.length === 0, `❌ Found ${images.length} external images`);
+            
+            if (scripts.length === 0 && links.length === 0 && images.length === 0) {
+                console.log('✅ No external dependencies found - offline ready');
+            }
+            
+            // Test 2: Network request monitoring
+            const originalFetch = window.fetch;
+            const originalXHR = window.XMLHttpRequest;
+            let networkRequests = 0;
+            
+            window.fetch = function(...args) {
+                networkRequests++;
+                console.warn('❌ Network request detected:', args[0]);
+                return originalFetch.apply(this, args);
+            };
+            
+            const originalOpen = XMLHttpRequest.prototype.open;
+            XMLHttpRequest.prototype.open = function(...args) {
+                networkRequests++;
+                console.warn('❌ XMLHttpRequest detected:', args[1]);
+                return originalOpen.apply(this, args);
+            };
+            
+            // Restore after test
+            setTimeout(() => {
+                window.fetch = originalFetch;
+                XMLHttpRequest.prototype.open = originalOpen;
+                
+                if (networkRequests === 0) {
+                    console.log('✅ No network requests made - offline functionality confirmed');
+                } else {
+                    console.log(`❌ ${networkRequests} network requests detected`);
+                }
+            }, 1000);
+            
+            console.log('📴 Offline Functionality Tests Completed');
+        }
+
+        function runFileProtocolTests() {
+            console.log('📁 Running file:// Protocol Compatibility Tests...');
+            
+            // Test 1: Check current protocol
+            const isFileProtocol = window.location.protocol === 'file:';
+            console.log(`Current Protocol: ${window.location.protocol}`);
+            
+            if (isFileProtocol) {
+                console.log('✅ Running on file:// protocol');
+            } else {
+                console.log('ℹ️ Not running on file:// protocol - test via filesystem for full validation');
+            }
+            
+            // Test 2: Local storage availability
+            try {
+                localStorage.setItem('test', 'value');
+                localStorage.removeItem('test');
+                console.log('✅ Local storage works on file:// protocol');
+            } catch (e) {
+                console.warn('❌ Local storage not available on file:// protocol:', e.message);
+            }
+            
+            // Test 3: JavaScript functionality
+            try {
+                const testArray = [1, 2, 3];
+                const testResult = testArray.map(x => x * 2);
+                console.assert(testResult.length === 3, 'JavaScript array operations should work');
+                console.log('✅ JavaScript functionality working on file:// protocol');
+            } catch (e) {
+                console.error('❌ JavaScript functionality error on file:// protocol:', e);
+            }
+            
+            console.log('📁 file:// Protocol Tests Completed');
+        }
+
+        function runCrossBrowserTests() {
+            console.log('🌐 Running Cross-Browser Compatibility Tests...');
+            
+            // Test 1: Browser detection
+            const userAgent = navigator.userAgent;
+            const browser = {
+                chrome: userAgent.includes('Chrome'),
+                firefox: userAgent.includes('Firefox'),
+                safari: userAgent.includes('Safari') && !userAgent.includes('Chrome'),
+                edge: userAgent.includes('Edge')
+            };
+            
+            console.log('Browser Detection:', browser);
+            
+            // Test 2: Feature support
+            const features = {
+                template: 'content' in document.createElement('template'),
+                classList: 'classList' in document.createElement('div'),
+                addEventListener: 'addEventListener' in window,
+                performance: 'performance' in window,
+                flexbox: CSS.supports('display', 'flex')
+            };
+            
+            console.log('Feature Support:', features);
+            
+            Object.entries(features).forEach(([feature, supported]) => {
+                if (supported) {
+                    console.log(`✅ ${feature} supported`);
+                } else {
+                    console.warn(`❌ ${feature} not supported`);
+                }
+            });
+            
+            // Test 3: Performance API availability
+            if (window.performance) {
+                console.log('✅ Performance API available');
+                if (window.performance.memory) {
+                    console.log('✅ Memory performance monitoring available');
+                } else {
+                    console.log('ℹ️ Memory performance monitoring not available');
+                }
+            } else {
+                console.warn('❌ Performance API not available');
+            }
+            
+            console.log('🌐 Cross-Browser Tests Completed');
+        }
+
+        // Comprehensive test suite
+        function runAllPerformanceTests() {
+            console.log('🧪 Running Complete Performance Test Suite...');
+            
+            runInstantLoadingTests();
+            runOfflineTests();
+            runFileProtocolTests();
+            runCrossBrowserTests();
+            
+            console.log('🎯 Complete Performance Test Suite Finished');
+        }
+
+        // Legacy test functions (maintained for backwards compatibility)
+        function runTests() {
+            console.log('Running basic functionality tests...');
+            
+            // Test 1: addTask with valid input
+            console.log('Test 1: Adding valid task');
+            const task1 = addTask('Test task 1');
+            console.assert(task1 && task1.text === 'Test task 1', 'Task creation failed');
+            console.assert(task1.status === 'pending', 'Task status should be pending');
+            console.assert(task1.id === 1, 'Task ID should be 1');
+            
+            // Test 2: addTask with empty input
+            console.log('Test 2: Adding empty task');
+            const task2 = addTask('');
+            console.assert(task2 === false, 'Empty task should return false');
+            
+            // Test 3: addTask with whitespace only
+            console.log('Test 3: Adding whitespace-only task');
+            const task3 = addTask('   ');
+            console.assert(task3 === false, 'Whitespace-only task should return false');
+            
+            // Test 4: ID generation
+            console.log('Test 4: ID generation');
+            const task4 = addTask('Test task 2');
+            console.assert(task4.id === 2, 'Second task ID should be 2');
+            
+            // Test 5: Status change from pending to completed
+            console.log('Test 5: Status change pending -> completed');
+            const result1 = updateTaskStatus(task1.id, 'completed');
+            console.assert(result1 === true, 'Status update should return true');
+            console.assert(task1.status === 'completed', 'Task status should be completed');
+            
+            // Test 6: Status change from completed to rejected
+            console.log('Test 6: Status change completed -> rejected');
+            const result2 = updateTaskStatus(task1.id, 'rejected');
+            console.assert(result2 === true, 'Status update should return true');
+            console.assert(task1.status === 'rejected', 'Task status should be rejected');
+            
+            // Test 7: Invalid status validation
+            console.log('Test 7: Invalid status validation');
+            const result3 = updateTaskStatus(task1.id, 'invalid');
+            console.assert(result3 === false, 'Invalid status should return false');
+            console.assert(task1.status === 'rejected', 'Task status should remain rejected');
+            
+            // Test 8: Status update for non-existent task
+            console.log('Test 8: Status update for non-existent task');
+            const result4 = updateTaskStatus(9999, 'completed');
+            console.assert(result4 === false, 'Non-existent task update should return false');
+            
+            console.log('Basic functionality tests completed. Check console for any assertion failures.');
+        }
+
+        // Expose testing functions globally for manual testing
+        window.runAllPerformanceTests = runAllPerformanceTests;
+        window.runInstantLoadingTests = runInstantLoadingTests;
+        window.runOfflineTests = runOfflineTests;
+        window.runFileProtocolTests = runFileProtocolTests;
+        window.runCrossBrowserTests = runCrossBrowserTests;
+        window.PerformanceMonitor = PerformanceMonitor;
+        
+        // Legacy test functions
+        window.runTests = runTests;
+    </script>
+</body>
+</html>
